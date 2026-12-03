@@ -202,17 +202,27 @@ object Dsp {
     data class Range(val k: Int, val distance: Double, val finderSample: Double)
 
     /**
-     * Pairs finder chirp k with hidden chirp k (BeepBeep): d = c/2 * (dA - dB).
-     * Slot offsets are unknown (network delay), so all small offsets are tried and the
-     * physically sensible, most consistent one is kept.
+     * BeepBeep pairing: d = c/2 * (dA - dB) holds for ANY finder chirp + hidden chirp pair.
+     * While you spin, the phone moves, so each finder chirp is paired with the hidden chirp
+     * that is NEAREST IN TIME (< 0.5 s apart). The slot offsets a, b (unknown network delay)
+     * are found by trying all small offsets and keeping the physically sensible one.
      */
     fun pair(f: Analysis, h: Analysis, n: Int): List<Range> {
         var best: List<Range> = emptyList(); var bestScore = Double.MAX_VALUE
+        val maxGap = ms(500).toDouble()
         for (a in -3..3) for (b in -3..3) {
             val out = ArrayList<Range>()
             for (k in 0 until n) {
-                val ownF = f.own[k] ?: continue; val hidF = f.other[k + b] ?: continue
-                val ownH = h.own[k] ?: continue; val finH = h.other[k + a] ?: continue
+                val ownF = f.own[k] ?: continue
+                val finH = h.other[k + a] ?: continue
+                var bestJ = -1; var bestGap = maxGap
+                for (j in h.own.keys) {
+                    val hidF = f.other[j + b] ?: continue
+                    val gap = abs(hidF - ownF)
+                    if (gap < bestGap) { bestGap = gap; bestJ = j }
+                }
+                if (bestJ < 0) continue
+                val hidF = f.other[bestJ + b]!!; val ownH = h.own[bestJ]!!
                 val dA = hidF - ownF; val dB = ownH - finH
                 out += Range(k, SOUND_SPEED / 2 * (dA - dB) / FS, (ownF + hidF) / 2)
             }
@@ -221,7 +231,7 @@ object Dsp {
             val med = ds[ds.size / 2]
             if (med !in 0.03..8.5) continue
             val mad = ds.map { abs(it - med) }.sorted()[ds.size / 2]
-            val score = mad - out.size * 1e-4
+            val score = mad - out.size * 1e-3
             if (score < bestScore) { bestScore = score; best = out }
         }
         return best
