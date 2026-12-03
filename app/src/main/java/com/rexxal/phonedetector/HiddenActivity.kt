@@ -12,30 +12,33 @@ class HiddenActivity : AppCompatActivity() {
     private lateinit var status: TextView
     private lateinit var link: Link
     @Volatile private var busy = false
+    private var state = "Starting…"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        status = TextView(this).apply { textSize = 20f; gravity = Gravity.CENTER; text = "Starting…" }
+        status = TextView(this).apply { textSize = 20f; gravity = Gravity.CENTER }
         setContentView(status)
+        show("Starting…")
         AudioIO.maxVolume(this)
         link = Link(this, intent.getStringExtra("code") ?: "", hidden = true,
-            onState = { s -> runOnUiThread { status.text = "HIDDEN phone (v2)\n\n$s" } },
-            onMessage = { m -> if (m == "START") respond() })
+            onState = { s -> show(s) },
+            onMessage = { m -> if (m.startsWith("START:")) respond(m.removePrefix("START:").toInt()) })
         link.start()
     }
 
-    private fun respond() {
+    private fun show(s: String) { state = s; runOnUiThread { status.text = "HIDDEN phone (v3)\n\n$s" } }
+
+    private fun respond(n: Int) {
         if (busy) return
         busy = true
         thread {
             try {
-                val rec = AudioIO.session(this, totalMs = 2000, playAtMs = 1200, up = false, stereo = false)
-                // Own chirp is played at 1200 ms (+ output latency); finder's chirp always arrives earlier.
-                val b = Dsp.detectIn(rec.mono, Dsp.chirp(false), Dsp.ms(1150), Dsp.ms(1800))
-                val a = b?.let { Dsp.detectIn(rec.mono, Dsp.chirp(true), 0, it.index - Dsp.ms(150)) }
-                if (a != null && b != null) link.send("RES:${b.index - a.index}:${minOf(a.quality, b.quality)}")
-                else link.send("ERR:${if (a == null) "hidden phone could not hear finder" else "hidden phone could not hear itself"}")
+                show("Beeping…")
+                val rec = AudioIO.session(this, finder = false, n = n, totalMs = Dsp.hiddenTotalMs(n))
+                val a = Dsp.analyse(rec.samples, ownIsFinder = false, n = n)
+                link.send("RES:" + Dsp.encode(a))
+                show("Connected · heard ${a.other.size}/$n finder beeps")
             } catch (e: Exception) {
                 link.send("ERR:${e.message}")
             } finally { busy = false }

@@ -28,20 +28,24 @@ class PinOverlay(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val f = fix ?: return
         val r = rot ?: return
-        val d = f.dir
+        // where the finder is now: arm radius along the camera direction
+        val cam = doubleArrayOf(-r[2].toDouble(), -r[5].toDouble(), -r[8].toDouble())
+        val v0 = DoubleArray(3) { f.target[it] - f.arm * cam[it] }
+        val dist = kotlin.math.sqrt(v0[0] * v0[0] + v0[1] * v0[1] + v0[2] * v0[2])
+        val d = DoubleArray(3) { v0[it] / dist }
         // world -> device: v = R^T d
         val vx = r[0] * d[0] + r[3] * d[1] + r[6] * d[2]
         val vy = r[1] * d[0] + r[4] * d[1] + r[7] * d[2]
         val vz = r[2] * d[0] + r[5] * d[1] + r[8] * d[2]
         val cx = width / 2f; val cy = height / 2f
         val focal = (height / 2f) / tan(Math.toRadians(verticalFovDeg / 2.0)).toFloat()
-        val label = "%.2f m".format(f.distance)
+        val label = "%.2f m".format(dist)
 
         if (vz < 0) {                    // in front of the back camera
             val x = cx + focal * (vx / -vz).toFloat()
             val y = cy - focal * (vy / -vz).toFloat()
             if (x in 0f..width.toFloat() && y in 0f..height.toFloat()) {
-                val size = (90f / f.distance.toFloat().coerceAtLeast(0.3f)).coerceIn(30f, 140f)
+                val size = (90f / dist.toFloat().coerceAtLeast(0.3f)).coerceIn(30f, 140f)
                 c.drawCircle(x, y, size, pin)
                 c.drawCircle(x, y, size, ring)
                 c.drawCircle(x, y, size * 0.3f, ring)

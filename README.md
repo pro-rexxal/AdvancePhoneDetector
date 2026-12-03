@@ -3,22 +3,23 @@
 Find a hidden phone through the camera view: a 3D pin floats over the exact spot (cabinet / drawer).
 No UWB or ARCore needed. It uses **near-silent sound (17–20 kHz)**.
 
-## How it works
+## How it works (v3)
 1. **Pairing:** both phones enter the same secret code. It's hashed into a Google Nearby Connections service ID (Bluetooth/Wi-Fi, no server).
-2. **Distance (BeepBeep two-way ranging):** the finder chirps up, the hidden phone chirps down. Each phone records both chirps, including its own, so latency and clock differences cancel out. distance = c/2 · (ΔA − ΔB).
-3. **Direction:** the finder's top and bottom mics hear the hidden phone's chirp at slightly different times. That puts the target on a cone around the phone's axis. Scans from different poses (portrait, landscape, turned) intersect into one 3D direction.
-4. **AR pin:** the rotation sensor projects that direction onto the camera preview.
+2. **Distance (two-way acoustic ranging):** the finder plays a train of chirps at 15.5–17.5 kHz, and the hidden phone plays chirps at 18–20 kHz with a different rhythm. Both phones record everything, including their own chirps, so delays and clock offsets cancel out: d = c/2 · (ΔA − ΔB). This is about **1 cm** accurate.
+3. **Spin scan:** you hold the finder with both hands and turn one full circle. The phone moves on a circle of about 0.5 m, and the rotation sensor knows which way it points for each beep. A robust fit of the distances gives the hidden phone's 3D position, shown as an AR pin.
+4. **LIVE + touch test:** touch the finder to each drawer. The smallest distance is the drawer the phone is in.
+
+`sim/` holds the Python simulation used to validate the method (with echoes, noise, network delay, clock drift and body posture).
 
 ## Use
-1. Install the APK on both phones (download it from **Actions → latest run → Artifacts**).
+1. Install the APK on both phones (from **Actions → latest run → Artifacts**).
 2. Hidden phone: enter the code → **HIDDEN**. Leave the app open and the volume up.
-3. Finder phone: same code → **FINDER**. Stand still:
-   - Scan 1: phone upright (portrait)
-   - Scan 2: phone sideways (landscape)
-   - Scan 3: sideways, turned about 45°
-4. Follow the pin. If it's mirrored, tick **Swap mics** and reset.
+3. Finder phone: same code → **FINDER** → **SPIN SCAN**. Hold it with both hands in front of your chest and turn slowly one full circle (~15 s).
+4. Walk toward the pin. From about 1 m away, spin again.
+5. Tap **LIVE** and touch the phone to each drawer. The smallest number wins.
 
-## Limits
-- Best within about 5 m in a quiet room. Metal or thick wood weakens the signal.
-- Rescan after you walk (there's no ARCore position tracking).
-- Mic spacing is set for the Realme P4x (`MIC_SPACING_M` in `FinderActivity.kt`).
+## Expected accuracy (simulation)
+- Distance: about 1 cm
+- Pin: about 30 cm from 3 m away, about 13 cm from 1 m away (depends on holding the phone centred)
+- Drawer pick with LIVE touch test: a few cm
+- A closed drawer weakens the sound. If beeps aren't heard, move closer or open the drawer slightly.
