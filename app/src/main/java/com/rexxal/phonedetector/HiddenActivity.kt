@@ -20,7 +20,7 @@ class HiddenActivity : AppCompatActivity() {
         setContentView(status)
         AudioIO.maxVolume(this)
         link = Link(this, intent.getStringExtra("code") ?: "", hidden = true,
-            onState = { s -> runOnUiThread { status.text = "HIDDEN phone\n\n$s" } },
+            onState = { s -> runOnUiThread { status.text = "HIDDEN phone (v2)\n\n$s" } },
             onMessage = { m -> if (m == "START") respond() })
         link.start()
     }
@@ -31,8 +31,9 @@ class HiddenActivity : AppCompatActivity() {
         thread {
             try {
                 val rec = AudioIO.session(this, totalMs = 2000, playAtMs = 1200, up = false, stereo = false)
-                val b = Dsp.detect(rec.mono, Dsp.chirp(false))   // our own chirp (loud)
-                val a = b?.let { Dsp.detect(Dsp.blank(rec.mono, it.index), Dsp.chirp(true)) } // finder's chirp
+                // Own chirp is played at 1200 ms (+ output latency); finder's chirp always arrives earlier.
+                val b = Dsp.detectIn(rec.mono, Dsp.chirp(false), Dsp.ms(1150), Dsp.ms(1800))
+                val a = b?.let { Dsp.detectIn(rec.mono, Dsp.chirp(true), 0, it.index - Dsp.ms(150)) }
                 if (a != null && b != null) link.send("RES:${b.index - a.index}:${minOf(a.quality, b.quality)}")
                 else link.send("ERR:${if (a == null) "hidden phone could not hear finder" else "hidden phone could not hear itself"}")
             } catch (e: Exception) {

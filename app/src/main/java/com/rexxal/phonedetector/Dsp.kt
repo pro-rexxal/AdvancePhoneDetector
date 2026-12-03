@@ -13,6 +13,8 @@ object Dsp {
     const val F_HIGH = 20000.0             // Hz
     const val CHIRP_LEN = 960              // 20 ms
 
+    fun ms(m: Int) = FS * m / 1000
+
     /** Hann-windowed linear chirp. up = 17→20 kHz (finder), down = 20→17 kHz (hidden). */
     fun chirp(up: Boolean): FloatArray {
         val n = CHIRP_LEN
@@ -44,8 +46,14 @@ object Dsp {
      * Finds the chirp arrival. Takes the EARLIEST strong peak (direct path)
      * rather than the strongest one, because reflections off walls/cabinets can be louder.
      */
-    fun detect(sig: FloatArray, tmpl: FloatArray): Peak? {
-        val c = correlate(sig, tmpl)
+    fun detect(sig: FloatArray, tmpl: FloatArray): Peak? = detectIn(sig, tmpl, 0, sig.size)
+
+    /** Same as [detect] but only searches between sample [from] and [to]. */
+    fun detectIn(sig: FloatArray, tmpl: FloatArray, from: Int, to: Int): Peak? {
+        val a = from.coerceIn(0, sig.size)
+        val b = (to + tmpl.size).coerceIn(a, sig.size)
+        val off = a
+        val c = correlate(sig.copyOfRange(a, b), tmpl)
         if (c.isEmpty()) return null
         var maxI = 0
         for (i in c.indices) if (c[i] > c[maxI]) maxI = i
@@ -58,7 +66,7 @@ object Dsp {
         while (j < maxI && c[j] < 0.5f * maxV) j++
         var best = j
         for (k in j until minOf(c.size, j + 12)) if (c[k] > c[best]) best = k
-        return Peak(best, quality)
+        return Peak(best + off, quality)
     }
 
     /**
