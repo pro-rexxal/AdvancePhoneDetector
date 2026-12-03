@@ -41,6 +41,8 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
     private val scans = mutableListOf<Scan>()
     @Volatile private var pending: CompletableDeferred<String>? = null
     private var scanning = false
+    @Volatile private var live = false
+    private var lastDist = 0.0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +63,14 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
         row.addView(Button(this).apply { text = "Reset"; setOnClickListener { reset() } },
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        row.addView(Button(this).apply {
+            text = "LIVE"
+            setOnClickListener {
+                live = !live
+                text = if (live) "STOP" else "LIVE"
+                if (live) liveLoop()
+            }
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         panel.addView(status); panel.addView(swap); panel.addView(row)
         root.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         setContentView(root)
@@ -82,6 +92,21 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
             provider.unbindAll()
             provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview)
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    /** Repeats distance measurements so you can walk toward the phone (hot / cold). */
+    private fun liveLoop() {
+        lifecycleScope.launch {
+            while (live) {
+                if (!scanning && link.connected) {
+                    scanning = true
+                    val msg = withContext(Dispatchers.Default) { measure() }
+                    status.text = msg
+                    scanning = false
+                }
+                kotlinx.coroutines.delay(200)
+            }
+        }
     }
 
     private fun reset() {
@@ -132,11 +157,15 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
         // left = bottom mic, right = top mic: left later → target toward the top.
         val cosA = (Dsp.SOUND_SPEED * tau / Dsp.FS / MIC_SPACING_M).coerceIn(-1.0, 1.0)
 
+        lastDist = dist
+        if (live) return "LIVE distance: %.2f m  (walk toward smaller number)".format(dist)
         scans += Scan(axis, cosA, dist, minOf(b.quality, qB))
+        while (scans.size > 3) scans.removeAt(0)   // old scans from another spot spoil the fix
         val fix = Locator.solve(scans)
         withContext(Dispatchers.Main) { overlay.fix = fix; overlay.invalidate() }
 
-        val head = "Distance: %.2f m · signal %.0fx · scans %d".format(dist, minOf(b.quality, qB), scans.size)
+        val head = "Distance: %.2f m · signal %.0fx · scans %d\n[mic delay %.2f smp · cos %.2f · L/R corr ok]"
+            .format(dist, minOf(b.quality, qB), scans.size, tau, cosA)
         val tip = when (scans.size) {
             1 -> "Now hold the phone SIDEWAYS (landscape) and SCAN again."
             2 -> "Turn your body ~45°, keep it sideways, SCAN once more."
