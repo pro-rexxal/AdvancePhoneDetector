@@ -116,10 +116,12 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
         val qB = parts[2].toFloat()
 
         val a = Dsp.detect(rec.mono, Dsp.chirp(true)) ?: return "Finder could not hear its own beep. Raise volume."
-        val b = Dsp.detect(rec.mono, Dsp.chirp(false)) ?: return "Could not hear the hidden phone. Move closer / quieter room."
+        val b = Dsp.detect(Dsp.blank(rec.mono, a.index), Dsp.chirp(false))
+            ?: return "Could not hear the hidden phone. Move closer / quieter room."
         val deltaA = b.index - a.index
         val dist = Dsp.SOUND_SPEED / 2.0 * (deltaA - deltaB) / Dsp.FS
-        if (dist < 0 || dist > 30) return "Bad measurement (%.1f m). Scan again.".format(dist)
+        if (dist < 0 || dist > 30) return "Bad measurement (%.1f m). Scan again.\n[dA=%d dB=%d a=%d b=%d qA=%.0f qB=%.0f]"
+            .format(dist, deltaA, deltaB, a.index, b.index, b.quality, qB)
 
         val right = rec.right ?: return "Stereo mic not available on this phone."
         val maxLag = ceil(MIC_SPACING_M / Dsp.SOUND_SPEED * Dsp.FS).toInt() + 3

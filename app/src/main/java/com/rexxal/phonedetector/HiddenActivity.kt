@@ -31,8 +31,8 @@ class HiddenActivity : AppCompatActivity() {
         thread {
             try {
                 val rec = AudioIO.session(this, totalMs = 2000, playAtMs = 1200, up = false, stereo = false)
-                val a = Dsp.detect(rec.mono, Dsp.chirp(true))    // finder's chirp
-                val b = Dsp.detect(rec.mono, Dsp.chirp(false))   // our own chirp
+                val b = Dsp.detect(rec.mono, Dsp.chirp(false))   // our own chirp (loud)
+                val a = b?.let { Dsp.detect(Dsp.blank(rec.mono, it.index), Dsp.chirp(true)) } // finder's chirp
                 if (a != null && b != null) link.send("RES:${b.index - a.index}:${minOf(a.quality, b.quality)}")
                 else link.send("ERR:${if (a == null) "hidden phone could not hear finder" else "hidden phone could not hear itself"}")
             } catch (e: Exception) {

@@ -62,6 +62,19 @@ object Dsp {
     }
 
     /**
+     * Silences the phone's OWN loud chirp (and its echoes) so the much quieter chirp
+     * from the other phone can be found. Without this the own chirp leaks into the
+     * other template's correlation and gets picked by mistake.
+     */
+    fun blank(sig: FloatArray, at: Int, beforeMs: Int = 30, afterMs: Int = 180): FloatArray {
+        val out = sig.copyOf()
+        val from = maxOf(0, at - FS * beforeMs / 1000)
+        val to = minOf(out.size, at + CHIRP_LEN + FS * afterMs / 1000)
+        for (i in from until to) out[i] = 0f
+        return out
+    }
+
+    /**
      * Time difference (in samples, sub-sample precision) between left and right channels
      * around a detected arrival. Positive = left channel hears it later.
      */
