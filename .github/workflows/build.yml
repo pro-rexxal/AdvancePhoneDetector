@@ -18,6 +18,14 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon 2>&1 | tee build.log || {
             grep -E "^e: |error:" build.log | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
+      - name: Real-world simulation (runs the app's own Kotlin code)
+        if: always()
+        run: |
+          gradle testDebugUnitTest --no-daemon -q || true
+          if [ -f app/build/sim-report.txt ]; then
+            while IFS= read -r l; do echo "::notice::$l"; done < app/build/sim-report.txt
+            { echo '```'; cat app/build/sim-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else echo "::error::simulation did not run"; find app/build -name "*.xml" -path "*test-results*" -exec grep -h -A5 "<failure" {} \; | head -40 | while IFS= read -r l; do echo "::error::$l"; done; fi
       - uses: actions/upload-artifact@v4
         with:
           name: AdvancePhoneDetector-apk
