@@ -90,10 +90,10 @@ object Dsp {
             }
             len = len shl 1
         }
-        if (inverse) for (i in 0 until n) { re[i] /= n; im[i] /= n }
+        if (inverse) { val inv = 1.0 / n; for (i in 0 until n) { re[i] = re[i] * inv; im[i] = im[i] * inv } }
     }
 
-    /** Matched-filter envelope: out[i] = |analytic correlation of sig[i..] with tmpl|. */
+    // Matched-filter envelope: magnitude of the analytic correlation of the signal with the template.
     fun envelope(sig: FloatArray, tmpl: FloatArray): FloatArray {
         val nfft = 65536
         val step = nfft - tmpl.size
