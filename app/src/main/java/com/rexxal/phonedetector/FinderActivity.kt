@@ -34,7 +34,7 @@ class FinderActivity : AppCompatActivity(), SensorEventListener {
 
     companion object {
         const val SPIN_BEEPS = 16
-        const val LIVE_BEEPS = 3
+        const val LIVE_BEEPS = 4
     }
 
     private lateinit var overlay: PinOverlay

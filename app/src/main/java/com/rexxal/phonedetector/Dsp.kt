@@ -167,8 +167,13 @@ object Dsp {
             val s = ms(firstAt(ownIsFinder) + k * period(ownIsFinder))
             peakIn(co, s - ms(20), s + ms(400), no, 8f)?.let { own[k] = it.t }
         }
-        // Blank only where the loud own chirp physically overlaps.
+        // Bands are separate, so only blank where our own chirp is so loud it clips the mic
+        // (clipping smears energy into every band).
         for (t in own.values) {
+            val i0 = t.toInt().coerceIn(0, sig.size - 1); val i1 = minOf(sig.size, i0 + CHIRP_LEN)
+            var clipped = 0
+            for (i in i0 until i1) if (abs(sig[i]) > 0.98f) clipped++
+            if (clipped < 20) continue
             val from = maxOf(0, t.toInt() - CHIRP_LEN - ms(3))
             val to = minOf(cx.size, t.toInt() + CHIRP_LEN + ms(3))
             for (i in from until to) cx[i] = 0f
