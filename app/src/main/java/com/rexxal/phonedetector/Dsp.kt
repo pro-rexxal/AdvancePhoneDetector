@@ -64,7 +64,7 @@ object Dsp {
         var j = 0
         for (i in 1 until n) {
             var bit = n shr 1
-            while (j and bit != 0) { j = j xor bit; bit = bit shr 1 }
+            while ((j and bit) != 0) { j = j xor bit; bit = bit shr 1 }
             j = j xor bit
             if (i < j) {
                 var t = re[i]; re[i] = re[j]; re[j] = t
